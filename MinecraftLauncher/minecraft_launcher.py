@@ -185,8 +185,19 @@ class Launcher(tk.Tk):
                 mc = microsoft_account.authenticate_with_minecraft(userhash, xsts["Token"])
                 token = mc.get("access_token") if isinstance(mc, dict) else None
                 if not token:
-                    fields = ", ".join(sorted(mc.keys())) if isinstance(mc, dict) else type(mc).__name__
-                    raise RuntimeError(f"Minecraft authentication returned no access_token. Returned fields: {fields}")
+                    if isinstance(mc, dict):
+                        detail = mc.get("errorMessage") or mc.get("Message") or mc.get("error") or "No error message supplied"
+                        endpoint = mc.get("path")
+                        fields = ", ".join(sorted(mc.keys()))
+                        suffix = f" Endpoint: {endpoint}." if endpoint else ""
+                        raise RuntimeError(
+                            f"Minecraft authentication was rejected: {detail}.{suffix} "
+                            f"Returned fields: {fields}"
+                        )
+                    raise RuntimeError(
+                        f"Minecraft authentication returned no access_token. "
+                        f"Response type: {type(mc).__name__}"
+                    )
 
                 stage = "checking for a Minecraft Java profile"
                 try:
