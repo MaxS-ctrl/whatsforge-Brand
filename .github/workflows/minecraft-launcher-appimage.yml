@@ -1,11 +1,8 @@
 name: Build Whatsforge Minecraft Launcher AppImage
 
 on:
+  # Always rebuild the Linux AppImage for every push to the repository.
   push:
-    paths:
-      - "MinecraftLauncher/**"
-      - ".github/workflows/minecraft-launcher-appimage.yml"
-      - "Shop/Free/Launchers/Minecraft-Launcher/**"
   workflow_dispatch:
 
 permissions:
