@@ -11,6 +11,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: minecraft-launcher-appimage
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-22.04
