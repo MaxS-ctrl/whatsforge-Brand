@@ -5,6 +5,10 @@ Static website for Whatsforge Studios, hosted with GitHub Pages.
 ## Pages
 - Home: `/`
 - Product: `/Shop/Free/Launchers/Rblx+Launcher/`
+- Minecraft Launcher: `/Shop/Free/Launchers/Minecraft-Launcher/`
+
+## Minecraft Launcher AppImage
+The source and AppImage build workflow are in `MinecraftLauncher/`. GitHub Actions publishes the Linux x86_64 AppImage as the `minecraft-launcher-v0.1.0` release asset. Microsoft browser sign-in requires a Microsoft Entra app Client ID; see `MinecraftLauncher/README.md`.
 
 ## Enable GitHub Pages
 Open **Settings → Pages** and set the build source to **GitHub Actions**. The included workflow at `.github/workflows/pages.yml` will deploy the site on pushes to `main`. After the first successful workflow run, GitHub will show the published URL under Settings → Pages.
