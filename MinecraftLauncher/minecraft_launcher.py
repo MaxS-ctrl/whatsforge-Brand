@@ -132,19 +132,36 @@ class Launcher(tk.Tk):
         self.set_busy("Opening Microsoft sign-in in your browser…")
 
         def work():
+            server = None
             try:
                 login_url, state, verifier = microsoft_account.get_secure_login_data(client_id, REDIRECT_URI)
                 OAuthHandler.callback_url = None
                 OAuthHandler.received.clear()
-                server = HTTPServer(("localhost", 5000), OAuthHandler)
+
+                # Start the callback listener before opening the browser. The previous
+                # implementation only called handle_request after waiting, which made
+                # the redirect handling fragile and could leave the UI appearing stuck.
+                server = HTTPServer(("127.0.0.1", 5000), OAuthHandler)
                 server.timeout = 1
-                webbrowser.open(login_url)
+                listener = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.1}, daemon=True)
+                listener.start()
+
                 self.after(0, lambda: self.status.set("Complete Microsoft sign-in in your browser…"))
-                while not OAuthHandler.received.wait(1):
-                    server.handle_request()
-                server.server_close()
-                auth_code = microsoft_account.parse_auth_code_url(OAuthHandler.callback_url, state)
-                # Keep the low-level token flow so accounts without a game license can use Demo Mode.
+                webbrowser.open(login_url)
+
+                if not OAuthHandler.received.wait(180):
+                    raise TimeoutError(
+                        "Timed out waiting for Microsoft's redirect to http://localhost:5000. "
+                        "Check that this exact redirect URI is registered and that port 5000 is available."
+                    )
+
+                callback_url = OAuthHandler.callback_url
+                if not callback_url:
+                    raise RuntimeError("Microsoft redirected back, but no callback URL was received.")
+
+                auth_code = microsoft_account.parse_auth_code_url(callback_url, state)
+
+                # Exchange the authorization code, then complete Xbox and Minecraft sign-in.
                 auth = microsoft_account.get_authorization_token(client_id, None, REDIRECT_URI, auth_code, verifier)
                 xbl = microsoft_account.authenticate_with_xbl(auth["access_token"])
                 xsts = microsoft_account.authenticate_with_xsts(xbl["Token"])
@@ -156,17 +173,24 @@ class Launcher(tk.Tk):
                     account = {"name": profile["name"], "uuid": profile["id"], "token": token, "owned": True}
                     label = "Signed in as " + profile["name"] + " · Minecraft profile found"
                 except Exception:
-                    # A missing Minecraft profile generally means no Java profile/license is attached.
-                    # The Microsoft/Xbox login token is still used for the built-in demo launch.
                     account = {"name": name, "uuid": str(uuid.uuid5(uuid.NAMESPACE_DNS, name.lower())).replace("-", ""),
                                "token": token, "owned": False}
                     label = "Signed in · no Minecraft profile found (Demo Mode available)"
+
                 self.account = account
                 self.after(0, lambda: self.account_label.configure(text=label))
                 self.after(0, lambda: self.clear_busy("Microsoft sign-in complete. Choose Play or Official Demo."))
             except Exception as exc:
-                self.after(0, lambda: self.clear_busy("Sign-in did not complete. Check your Client ID and redirect URI."))
-                self.after(0, lambda: messagebox.showerror(APP_NAME, str(exc)))
+                error_text = str(exc) or repr(exc)
+                self.after(0, lambda msg=error_text: self.clear_busy("Sign-in failed. See the error details."))
+                self.after(0, lambda msg=error_text: messagebox.showerror(APP_NAME, msg))
+            finally:
+                if server is not None:
+                    try:
+                        server.shutdown()
+                        server.server_close()
+                    except Exception:
+                        pass
         self.run_thread(work)
 
     def play_owned(self):
