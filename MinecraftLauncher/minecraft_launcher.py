@@ -133,41 +133,62 @@ class Launcher(tk.Tk):
 
         def work():
             server = None
+            stage = "starting Microsoft sign-in"
             try:
                 login_url, state, verifier = microsoft_account.get_secure_login_data(client_id, REDIRECT_URI)
                 OAuthHandler.callback_url = None
                 OAuthHandler.received.clear()
 
-                # Start the callback listener before opening the browser. The previous
-                # implementation only called handle_request after waiting, which made
-                # the redirect handling fragile and could leave the UI appearing stuck.
+                # Start the callback listener before opening the browser.
                 server = HTTPServer(("127.0.0.1", 5000), OAuthHandler)
-                server.timeout = 1
                 listener = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.1}, daemon=True)
                 listener.start()
 
                 self.after(0, lambda: self.status.set("Complete Microsoft sign-in in your browser…"))
                 webbrowser.open(login_url)
 
+                stage = "waiting for Microsoft's browser redirect"
                 if not OAuthHandler.received.wait(180):
                     raise TimeoutError(
                         "Timed out waiting for Microsoft's redirect to http://localhost:5000. "
-                        "Check that this exact redirect URI is registered and that port 5000 is available."
+                        "Check the registered redirect URI and that port 5000 is available."
                     )
 
                 callback_url = OAuthHandler.callback_url
                 if not callback_url:
                     raise RuntimeError("Microsoft redirected back, but no callback URL was received.")
 
+                stage = "validating Microsoft's authorization response"
                 auth_code = microsoft_account.parse_auth_code_url(callback_url, state)
 
-                # Exchange the authorization code, then complete Xbox and Minecraft sign-in.
+                stage = "exchanging the authorization code for a Microsoft access token"
                 auth = microsoft_account.get_authorization_token(client_id, None, REDIRECT_URI, auth_code, verifier)
+                if not isinstance(auth, dict) or not auth.get("access_token"):
+                    fields = ", ".join(sorted(auth.keys())) if isinstance(auth, dict) else type(auth).__name__
+                    raise RuntimeError(f"Microsoft token response did not contain access_token. Returned fields: {fields}")
+
+                stage = "authenticating with Xbox Live"
                 xbl = microsoft_account.authenticate_with_xbl(auth["access_token"])
+                if not xbl.get("Token") or not xbl.get("DisplayClaims", {}).get("xui"):
+                    raise RuntimeError("Xbox Live did not return the expected token/claims. Check that this Microsoft account has an Xbox profile.")
+
+                stage = "authenticating with Xbox security services"
                 xsts = microsoft_account.authenticate_with_xsts(xbl["Token"])
-                userhash = xbl["DisplayClaims"]["xui"][0]["uhs"]
+                if not xsts.get("Token"):
+                    raise RuntimeError("Xbox security services did not return a token.")
+
+                userhash = xbl["DisplayClaims"]["xui"][0].get("uhs")
+                if not userhash:
+                    raise RuntimeError("Xbox Live did not return the account user hash.")
+
+                stage = "authenticating with Minecraft services"
                 mc = microsoft_account.authenticate_with_minecraft(userhash, xsts["Token"])
-                token = mc["access_token"]
+                token = mc.get("access_token") if isinstance(mc, dict) else None
+                if not token:
+                    fields = ", ".join(sorted(mc.keys())) if isinstance(mc, dict) else type(mc).__name__
+                    raise RuntimeError(f"Minecraft authentication returned no access_token. Returned fields: {fields}")
+
+                stage = "checking for a Minecraft Java profile"
                 try:
                     profile = microsoft_account.get_profile(token)
                     account = {"name": profile["name"], "uuid": profile["id"], "token": token, "owned": True}
@@ -181,7 +202,7 @@ class Launcher(tk.Tk):
                 self.after(0, lambda: self.account_label.configure(text=label))
                 self.after(0, lambda: self.clear_busy("Microsoft sign-in complete. Choose Play or Official Demo."))
             except Exception as exc:
-                error_text = str(exc) or repr(exc)
+                error_text = f"Sign-in failed while {stage}: {str(exc) or repr(exc)}"
                 self.after(0, lambda msg=error_text: self.clear_busy("Sign-in failed. See the error details."))
                 self.after(0, lambda msg=error_text: messagebox.showerror(APP_NAME, msg))
             finally:
