@@ -14,6 +14,7 @@ import minecraft_launcher_lib
 from minecraft_launcher_lib import microsoft_account
 
 APP_NAME = "Whatsforge Minecraft Launcher"
+DEFAULT_CLIENT_ID = "fa1eb11c-0c96-4549-a75f-429cf7b35e1b"
 REDIRECT_URI = "http://localhost:5000"
 GAME_DIR = Path.home() / ".minecraft-whatsforge"
 
@@ -42,7 +43,7 @@ class Launcher(tk.Tk):
         self.minsize(680, 500)
         self.configure(bg="#090d16")
         self.account = None
-        self.client_id = os.environ.get("MICROSOFT_CLIENT_ID", "")
+        self.client_id = os.environ.get("MICROSOFT_CLIENT_ID", DEFAULT_CLIENT_ID)
         self._build()
 
     def _build(self):
