@@ -67,6 +67,10 @@ class Launcher(tk.Tk):
         tk.Label(outer, text="A simple Linux launcher for Minecraft Java Edition.",
                  fg="#9ba8bb", bg="#090d16", font=("TkDefaultFont", 11)).pack(anchor="w", pady=(0, 22))
 
+        tk.Label(outer, text="IMPORTANT: THIS LAUNCHER REQUIRES A MICROSOFT ACCOUNT. LOCAL/OFFLINE ACCOUNTS CANNOT USE THIS LAUNCHER.",
+                 fg="#ffb86b", bg="#090d16", wraplength=680, justify="left",
+                 font=("TkDefaultFont", 10, "bold")).pack(anchor="w", pady=(0, 16))
+
         panel = tk.Frame(outer, bg="#121b2a", padx=20, pady=18)
         panel.pack(fill="x")
         tk.Label(panel, text="MICROSOFT ACCOUNT NAME", fg="#a99fff", bg="#121b2a",
