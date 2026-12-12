@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 """Whatsforge Minecraft Launcher — community launcher using minecraft-launcher-lib."""
-import os
 import threading
 import uuid
 import webbrowser
@@ -53,8 +52,7 @@ class Launcher(tk.Tk):
         self.minsize(680, 500)
         self.configure(bg="#090d16")
         self.account = None
-        self.client_id = os.environ.get("MICROSOFT_CLIENT_ID", DEFAULT_CLIENT_ID)
-        self._build()
+                self._build()
 
     def _build(self):
         style = ttk.Style(self)
@@ -76,11 +74,6 @@ class Launcher(tk.Tk):
         self.name_var = tk.StringVar()
         tk.Entry(panel, textvariable=self.name_var, bg="#0b1220", fg="#f4f6fb",
                  insertbackground="white", relief="flat", font=("TkDefaultFont", 12)).pack(fill="x", ipady=9, pady=(8, 14))
-        tk.Label(panel, text="Microsoft app Client ID (required for sign-in)", fg="#9ba8bb",
-                 bg="#121b2a", font=("TkDefaultFont", 9)).pack(anchor="w")
-        self.client_var = tk.StringVar(value=self.client_id)
-        tk.Entry(panel, textvariable=self.client_var, bg="#0b1220", fg="#f4f6fb",
-                 insertbackground="white", relief="flat", font=("TkDefaultFont", 10)).pack(fill="x", ipady=8, pady=(7, 8))
         tk.Label(panel, text="Sign-in opens Microsoft in your browser. Whatsforge never asks for your password.",
                  fg="#9ba8bb", bg="#121b2a", wraplength=620, justify="left",
                  font=("TkDefaultFont", 9)).pack(anchor="w")
@@ -132,12 +125,8 @@ class Launcher(tk.Tk):
 
     def sign_in(self):
         name = self.name_var.get().strip()
-        client_id = self.client_var.get().strip()
         if not name:
             messagebox.showinfo(APP_NAME, "Enter your Microsoft account name first.")
-            return
-        if not client_id:
-            messagebox.showinfo(APP_NAME, "Add your Microsoft app Client ID first. See the setup guide on the download page.")
             return
         self.set_busy("Opening Microsoft sign-in in your browser…")
 
@@ -145,7 +134,7 @@ class Launcher(tk.Tk):
             server = None
             stage = "starting Microsoft sign-in"
             try:
-                login_url, state, verifier = microsoft_account.get_secure_login_data(client_id, REDIRECT_URI)
+                login_url, state, verifier = microsoft_account.get_secure_login_data(DEFAULT_CLIENT_ID, REDIRECT_URI)
                 OAuthHandler.callback_url = None
                 OAuthHandler.received.clear()
 
@@ -172,7 +161,7 @@ class Launcher(tk.Tk):
                 auth_code = microsoft_account.parse_auth_code_url(callback_url, state)
 
                 stage = "exchanging the authorization code for a Microsoft access token"
-                auth = microsoft_account.get_authorization_token(client_id, None, REDIRECT_URI, auth_code, verifier)
+                auth = microsoft_account.get_authorization_token(DEFAULT_CLIENT_ID, None, REDIRECT_URI, auth_code, verifier)
                 if not isinstance(auth, dict) or not auth.get("access_token"):
                     fields = ", ".join(sorted(auth.keys())) if isinstance(auth, dict) else type(auth).__name__
                     raise RuntimeError(f"Microsoft token response did not contain access_token. Returned fields: {fields}")
@@ -271,7 +260,7 @@ class Launcher(tk.Tk):
             except Exception as exc:
                 logging.exception("Minecraft launch/install failed")
                 self.after(0, lambda: self.clear_busy("Minecraft could not be started."))
-                self.after(0, lambda: messagebox.showerror(APP_NAME, str(exc)))
+                self.after(0, lambda msg=str(exc): messagebox.showerror(APP_NAME, msg))
         self.run_thread(work)
 
 
