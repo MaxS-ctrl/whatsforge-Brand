@@ -1,0 +1,6 @@
+WhatsForge Minecraft Launcher error log
+
+Runtime errors are written on the user's computer to:
+~/.local/share/WhatsForge/errors.txt
+
+This repository file is a reference placeholder. The launcher does not automatically upload logs to GitHub. Review the log before sharing it and remove personal information. Never share passwords, access tokens, refresh tokens, or other credentials.
