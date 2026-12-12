@@ -4,6 +4,8 @@ import os
 import threading
 import uuid
 import webbrowser
+import logging
+import traceback
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
@@ -14,7 +16,12 @@ import minecraft_launcher_lib
 from minecraft_launcher_lib import microsoft_account
 
 APP_NAME = "Whatsforge Minecraft Launcher"
-DEFAULT_CLIENT_ID = "fa1eb11c-0c96-4549-a75f-429cf7b35e1b"
+DEFAULT_CLIENT_ID = "675cda7f-4cb8-4198-a3e7-ffc6950c5936"
+LOG_DIR = Path.home() / ".local" / "share" / "WhatsForge"
+LOG_DIR.mkdir(parents=True, exist_ok=True)
+ERROR_LOG = LOG_DIR / "errors.txt"
+logging.basicConfig(filename=str(ERROR_LOG), level=logging.ERROR,
+                    format="%(asctime)s | %(levelname)s | %(message)s")
 REDIRECT_URI = "http://localhost:5000"
 GAME_DIR = Path.home() / ".minecraft-whatsforge"
 
@@ -214,6 +221,7 @@ class Launcher(tk.Tk):
                 self.after(0, lambda: self.clear_busy("Microsoft sign-in complete. Choose Play or Official Demo."))
             except Exception as exc:
                 error_text = f"Sign-in failed while {stage}: {str(exc) or repr(exc)}"
+                logging.exception("Sign-in failed during stage: %s", stage)
                 self.after(0, lambda msg=error_text: self.clear_busy("Sign-in failed. See the error details."))
                 self.after(0, lambda msg=error_text: messagebox.showerror(APP_NAME, msg))
             finally:
@@ -258,10 +266,15 @@ class Launcher(tk.Tk):
                 msg = "Minecraft Demo launched." if demo else "Minecraft launched."
                 self.after(0, lambda: self.clear_busy(msg))
             except Exception as exc:
+                logging.exception("Minecraft launch/install failed")
                 self.after(0, lambda: self.clear_busy("Minecraft could not be started."))
                 self.after(0, lambda: messagebox.showerror(APP_NAME, str(exc)))
         self.run_thread(work)
 
 
 if __name__ == "__main__":
-    Launcher().mainloop()
+    try:
+        Launcher().mainloop()
+    except Exception:
+        logging.exception("Fatal launcher error")
+        raise
