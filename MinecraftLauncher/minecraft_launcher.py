@@ -52,7 +52,7 @@ class Launcher(tk.Tk):
         self.minsize(680, 500)
         self.configure(bg="#090d16")
         self.account = None
-                self._build()
+        self._build()
 
     def _build(self):
         style = ttk.Style(self)
