@@ -5,7 +5,7 @@ import threading
 import uuid
 import webbrowser
 import logging
-import traceback
+import sys
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
@@ -43,6 +43,9 @@ class OAuthHandler(BaseHTTPRequestHandler):
 
 
 class Launcher(tk.Tk):
+    def report_callback_exception(self, exc, val, tb):
+        logging.error("Tkinter callback error", exc_info=(exc, val, tb))
+
     def __init__(self):
         super().__init__()
         self.title(APP_NAME)
@@ -270,6 +273,18 @@ class Launcher(tk.Tk):
                 self.after(0, lambda: self.clear_busy("Minecraft could not be started."))
                 self.after(0, lambda: messagebox.showerror(APP_NAME, str(exc)))
         self.run_thread(work)
+
+
+def _log_uncaught_exception(exc_type, exc_value, exc_tb):
+    logging.error("Uncaught application error", exc_info=(exc_type, exc_value, exc_tb))
+
+
+sys.excepthook = _log_uncaught_exception
+if hasattr(threading, "excepthook"):
+    threading.excepthook = lambda args: logging.error(
+        "Uncaught background-thread error",
+        exc_info=(args.exc_type, args.exc_value, args.exc_traceback),
+    )
 
 
 if __name__ == "__main__":
